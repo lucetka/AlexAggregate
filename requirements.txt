@@ -1,0 +1,9 @@
+
+streamlit
+pandas
+requests
+
+# Interactive charts
+plotly>=5.20
+
+numpy
