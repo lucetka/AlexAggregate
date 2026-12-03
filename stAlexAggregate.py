@@ -694,7 +694,7 @@ with st.sidebar:
     api_key = st.text_input("OpenAlex API key (optional)", value="", type="password")
     mailto = st.text_input("Contact email (optional)", value="")
     keyword_query = st.text_input("Keyword / Boolean query", value="")
-    work_types = st.multiselect("Work type(s)", ["article", "review", "preprint", "book-chapter", "editorial", "letter"], default=["article"])
+    work_types = st.multiselect("Work type(s)", ["article", "review", "preprint", "book-chapter", "editorial", "letter"], default=["article", "review"])
 
     COUNTRIES = {"US": "United States", "GB": "United Kingdom", "DE": "Germany", "FR": "France", "CN": "China", "JP": "Japan", "CA": "Canada", "AU": "Australia", "NL": "Netherlands", "CH": "Switzerland", "IT": "Italy", "ES": "Spain", "KR": "South Korea", "IN": "India"}
     #COUNTRIES = {"US": "United States", "GB": "United Kingdom", "DE": "Germany", "FR": "France", "CN": "China", "JP": "Japan", "CA": "Canada", "AU": "Australia", "NL": "Netherlands", "CH": "Switzerland", "IT": "Italy", "ES": "Spain", "KR": "South Korea", "IN": "India"}
@@ -917,11 +917,21 @@ with tab_impact:
 
     itbl = compute_agg_impact_table(agg_df, int(i_start), int(i_end), i_mode, int(i_min))
     if not itbl.empty:
+        i_mid = 1.0 if i_mode == "Global FWCI" else float(itbl["Impact"].median())
+        i_color_kwargs = render_color_scale_controls(
+            itbl["Impact"], key_prefix="impact_tree", midpoint=i_mid, default_mode="Percentile clipping"
+        )
         fig_i = px.treemap(
-            itbl, path=p_opts_i[i_path_label], values="N", color="Impact", color_continuous_scale="RdBu_r",
+            itbl,
+            path=p_opts_i[i_path_label],
+            values="N",
+            color="Impact",
+            color_continuous_scale="RdBu_r",
             hover_data={"N": True, "TotalCitations": True, "MeanCitations": True, "MeanFWCI": True},
+            **i_color_kwargs,
         )
         fig_i.update_layout(margin=dict(t=30, l=5, r=5, b=5), height=650)
+
         st.plotly_chart(fig_i, use_container_width=True)
         st.download_button(
             "⬇ Download Interactive Impact Treemap (HTML)",
