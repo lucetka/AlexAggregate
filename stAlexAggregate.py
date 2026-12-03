@@ -1,6 +1,3 @@
-
-# stAlexAggregate_fixed_improved_correspAU.py
-
 import time
 from typing import Optional, Dict, Any, List
 
@@ -18,6 +15,51 @@ PUBLISHERS_URL = "https://api.openalex.org/publishers"
 
 if "user_credits" not in st.session_state:
     st.session_state["user_credits"] = 0
+
+
+
+def render_color_scale_controls(
+    series: pd.Series,
+    key_prefix: str,
+    midpoint: float | None = None,
+    default_mode: str = "Percentile clipping",
+) -> dict:
+    """UI + Plotly kwargs for outlier-resistant color scaling (ported from LucKeyWordsStudio)."""
+    vals = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+    vals = vals[np.isfinite(vals)]
+    if vals.size == 0:
+        return {}
+
+    c1, c2, c3 = st.columns([2, 1, 1])
+    mode = c1.radio(
+        "Color scaling",
+        ["Auto", "Percentile clipping", "Manual clipping"],
+        index=["Auto", "Percentile clipping", "Manual clipping"].index(default_mode),
+        horizontal=True,
+        key=f"{key_prefix}_cmode",
+        help="Clips only the color bar so extreme outliers don't wash out the rest of the treemap.",
+    )
+
+    cmin, cmax = None, None
+    if mode == "Percentile clipping":
+        p_lo = c2.number_input("Lower %", 0.0, 49.9, 5.0, 1.0, key=f"{key_prefix}_plo")
+        p_hi = c3.number_input("Upper %", 50.1, 100.0, 95.0, 1.0, key=f"{key_prefix}_phi")
+        cmin, cmax = float(np.percentile(vals, p_lo)), float(np.percentile(vals, p_hi))
+    elif mode == "Manual clipping":
+        d_min, d_max = float(np.percentile(vals, 5)), float(np.percentile(vals, 95))
+        cmin = c2.number_input("Min color", value=d_min, format="%.3f", key=f"{key_prefix}_cmin")
+        cmax = c3.number_input("Max color", value=d_max, format="%.3f", key=f"{key_prefix}_cmax")
+
+    kwargs: dict = {}
+    if cmin is not None and cmax is not None and cmin < cmax:
+        kwargs["range_color"] = [cmin, cmax]
+        eff_min, eff_max = cmin, cmax
+    else:
+        eff_min, eff_max = float(np.min(vals)), float(np.max(vals))
+
+    if midpoint is not None and eff_min < midpoint < eff_max:
+        kwargs["color_continuous_midpoint"] = float(midpoint)
+    return kwargs
 
 
 
@@ -836,11 +878,23 @@ with tab_growth:
 
     gtbl = compute_agg_growth_table(agg_df, int(g_start), int(g_end), float(g_smooth), int(g_min))
     if not gtbl.empty:
-        fig_g = px.treemap(
-            gtbl, path=p_opts[g_path_label], values="N_total", color=g_metric, color_continuous_scale="RdBu_r",
-            hover_data={"N_total": True, "N_start": True, "N_end": True, "Delta": True, "CAGR": ":.2%", "SlopePerYear": ":.2f"},
+        g_color_kwargs = render_color_scale_controls(
+            gtbl[g_metric], key_prefix="growth_tree", midpoint=0.0, default_mode="Percentile clipping"
         )
-        fig_g.update_layout(coloraxis_cmid=0, margin=dict(t=30, l=5, r=5, b=5), height=650)
+        fig_g = px.treemap(
+            gtbl,
+            path=p_opts[g_path_label],
+            values="N_total",
+            color=g_metric,
+            color_continuous_scale="RdBu_r",
+            hover_data={"N_total": True, "N_start": True, "N_end": True, "Delta": True, "CAGR": ":.2%", "SlopePerYear": ":.2f"},
+            **g_color_kwargs,
+        )
+        fig_g.update_layout(margin=dict(t=30, l=5, r=5, b=5), height=650)
+
+        #fig_g.update_layout(coloraxis_cmid=0, margin=dict(t=30, l=5, r=5, b=5), height=650)
+        
+        
         st.plotly_chart(fig_g, use_container_width=True)
         st.download_button(
             "⬇ Download Interactive Growth Treemap (HTML)",
