@@ -969,8 +969,8 @@ def build_agg_bcg_chart(
         height=650, showlegend=False, coloraxis_colorbar=dict(title="Impact trend<br>(slope / yr)"),
     )
     return fig, res
-st.set_page_config(page_title="OpenAlex Macro Portfolio (Aggregate Prototype)", layout="wide")
-st.title("OpenAlex Macro Portfolio Explorer ⚡")
+st.set_page_config(page_title="Alexplorer (AlexAggregate))", layout="wide")
+st.title("🧭ALEXPLORER")
 st.caption("Server-side `group_by` aggregation: scan millions of papers in ~8 API credits.")
 
 for k, v in [
